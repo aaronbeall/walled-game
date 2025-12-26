@@ -1,0 +1,49 @@
+# Node
+node_modules/
+
+# Build output
+dist/
+build/
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Env
+.env
+.env.*
+
+# IDE/Editor
+.vscode/
+.idea/
+*.sublime-workspace
+*.sublime-project
+
+# Misc
+*.local
+*.log
+
+# TypeScript
+*.tsbuildinfo
+
+# Coverage
+coverage/
+
+# Mac system files
+.DS_Store
+
+# Optional: lock files
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
+
+# Optional: test snapshots
+__snapshots__/
+
+# Optional: storybook
+storybook-static/
