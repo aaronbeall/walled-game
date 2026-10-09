@@ -1,6 +1,6 @@
 
 export const DEFENSES = [
-  { type: 'wall', label: 'Wall', cashCost: 5, unlockPoints: 0 },
+  { type: 'wall', label: 'Wall', cashCost: 1, unlockPoints: 0 }, // cashCost is $1 per unit (display only)
   { type: 'basic-tower', label: 'Basic Tower', cashCost: 10, unlockPoints: 0 },
   { type: 'sniper-tower', label: 'Sniper Tower', cashCost: 25, unlockPoints: 50 },
   { type: 'slow-tower', label: 'Slow Tower', cashCost: 20, unlockPoints: 40 },

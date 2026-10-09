@@ -26,6 +26,52 @@ class WalledInScene extends Phaser.Scene {
   constructor() {
     super('WalledInScene');
   }
+  // Wall build cost logic
+  wallDragStart: { x: number, y: number } | null = null;
+  wallDragEnd: { x: number, y: number } | null = null;
+  wallCostTooltip: Phaser.GameObjects.Text | null = null;
+
+  // Wall cost: $1 per 96px (approx. 1 inch at 96dpi)
+  getWallCost(start: { x: number, y: number }, end: { x: number, y: number }) {
+    const dx = end.x - start.x;
+    const dy = end.y - start.y;
+    const length = Math.sqrt(dx * dx + dy * dy);
+    const units = length / 96; // 96px per $1
+    return Math.ceil(units);
+  }
+
+  // Limit wall endpoint so cost does not exceed available cash
+  getLimitedWallEnd(start: { x: number, y: number }, desiredEnd: { x: number, y: number }, maxCost: number) {
+    const dx = desiredEnd.x - start.x;
+    const dy = desiredEnd.y - start.y;
+    const maxLength = maxCost * 96; // 96px per $1
+    const length = Math.sqrt(dx * dx + dy * dy);
+    if (length <= maxLength) return desiredEnd;
+    const ratio = maxLength / length;
+    return {
+      x: start.x + dx * ratio,
+      y: start.y + dy * ratio,
+    };
+  }
+
+  showWallCostTooltip(scene: Phaser.Scene, x: number, y: number, cost: number) {
+    if (!this.wallCostTooltip) {
+      this.wallCostTooltip = scene.add.text(x, y - 32, '', {
+        font: 'bold 22px Inter',
+        fill: '#fff',
+        backgroundColor: '#23272ecc',
+        padding: { x: 12, y: 6 },
+        borderRadius: 10,
+      }).setDepth(1000);
+    }
+    this.wallCostTooltip.setText(`Wall Cost: $${cost}`);
+    this.wallCostTooltip.setPosition(x, y - 32);
+    this.wallCostTooltip.setVisible(true);
+  }
+
+  hideWallCostTooltip() {
+    if (this.wallCostTooltip) this.wallCostTooltip.setVisible(false);
+  }
 
   preload() { }
 
@@ -79,6 +125,9 @@ class WalledInScene extends Phaser.Scene {
         this.placingType = selectedType;
         if (selectedType === 'wall') {
           this.draggingWall = this.add.line(0, 0, x, y, x, y, 0x6ee7b7, 1).setLineWidth(12);
+          this.wallDragStart = { x: Math.floor(pointer.worldX), y: Math.floor(pointer.worldY) };
+          this.wallDragEnd = null;
+          this.hideWallCostTooltip();
         } else {
           this.placeTower(x, y, selectedType);
           this.isPlacing = false;
@@ -89,23 +138,33 @@ class WalledInScene extends Phaser.Scene {
   }
 
   handlePointerMove(pointer: Phaser.Input.Pointer) {
-    if (this.draggingWall) {
-      this.draggingWall.setTo(this.draggingWall.geom.x1, this.draggingWall.geom.y1, pointer.x, pointer.y);
+    if (this.wallDragStart && useGameStore.getState().selectedType === 'wall') {
+      const cash = useGameStore.getState().cash;
+      const desiredEnd = { x: Math.floor(pointer.worldX), y: Math.floor(pointer.worldY) };
+      // Limit wall length by available cash
+      const limitedEnd = this.getLimitedWallEnd(this.wallDragStart, desiredEnd, cash);
+      this.wallDragEnd = limitedEnd;
+      const cost = this.getWallCost(this.wallDragStart, limitedEnd);
+      if (this.draggingWall) {
+        this.draggingWall.setTo(this.draggingWall.geom.x1, this.draggingWall.geom.y1, limitedEnd.x, limitedEnd.y);
+      }
+      this.showWallCostTooltip(this, limitedEnd.x, limitedEnd.y, cost);
     }
   }
 
   handlePointerUp(pointer: Phaser.Input.Pointer) {
-    if (this.draggingWall) {
+    if (this.draggingWall && this.wallDragStart && this.wallDragEnd) {
       const x1 = this.draggingWall.geom.x1;
       const y1 = this.draggingWall.geom.y1;
-      const x2 = pointer.x;
-      const y2 = pointer.y;
+      const x2 = this.wallDragEnd.x;
+      const y2 = this.wallDragEnd.y;
       const def = DEFENSES.find(d => d.type === 'wall')!;
       const points = useGameStore.getState().points;
       const cash = useGameStore.getState().cash;
-      if (points >= def.unlockPoints && cash >= def.cashCost && Phaser.Math.Distance.Between(x1, y1, x2, y2) > 20) {
+      const cost = this.getWallCost({ x: x1, y: y1 }, { x: x2, y: y2 });
+      if (points >= def.unlockPoints && cash >= cost && Phaser.Math.Distance.Between(x1, y1, x2, y2) > 8) {
         this.draggingWall.setTo(x1, y1, x2, y2);
-        useGameStore.getState().setCash(cash - def.cashCost);
+        useGameStore.getState().setCash(cash - cost);
         this.walls.push(this.draggingWall);
       } else {
         this.draggingWall.destroy();
@@ -113,6 +172,9 @@ class WalledInScene extends Phaser.Scene {
       this.draggingWall = null;
       this.isPlacing = false;
       useGameStore.getState().setSelectedType(null);
+      this.hideWallCostTooltip();
+      this.wallDragStart = null;
+      this.wallDragEnd = null;
     }
   }
 
